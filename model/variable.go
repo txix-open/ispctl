@@ -11,6 +11,8 @@ const (
 	SecretVariableType = "SECRET"
 	TextVariableType   = "TEXT"
 
+	ErrCodeModuleNotFound   = 2001
+	ErrCodeConfigNotFound   = 2002
 	ErrCodeVariableNotFound = 2006
 )
 

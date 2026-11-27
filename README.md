@@ -15,6 +15,7 @@
     - [ispctl schema](#ispctl-schema)
     - [ispctl merge](#ispctl-merge)
     - [ispctl gitget](#ispctl-gitget)
+    - [ispctl config audit](#ispctl-config-audit)
     - [ispctl vars](#ispctl-vars)
         - [ispctl vars get](#ispctl-vars-get)
         - [ispctl vars list](#ispctl-vars-list)
@@ -37,6 +38,7 @@ ispctl [flag...]  get      module_name  property_path  [local_flag]
 ispctl [flag...]  set      module_name  property_path  [new_object]
 ispctl [flag...]  delete   module_name  property_path
 ispctl [flag...]  schema   module_name  [local_flag]
+ispctl [flag...]  config audit [local_flag]
 ispctl [flag...]  vars get variable_name
 ispctl [flag...]  vars list
 ispctl [flag...]  vars set [local_flag] variable_name variable_value
@@ -55,6 +57,7 @@ ispctl [flag...]  vars upload csv_filepath
 | `merge`       | поблочно производит слияние конфигурации модуля с json конфигом через stdin |
 | `gitget`      | скачивает из репозитория указанный файлы с указанного комита                |
 | `schema`      | возвращает схему конфигурации указанного модуля                             |
+| `config audit` | находит в активных конфигурациях SECRET-переменные, referenced в UI-экспонируемых полях (теги `x-ui-exposed` в схеме); код выхода `1`, если нарушения найдены |
 | `vars get`    | выводит информацию о переменной в json формате                              |
 | `vars list`   | выводит список переменных в виде ASCII-таблицы                              |
 | `vars set`    | изменяет значение переменной                                                |
@@ -81,6 +84,7 @@ ispctl [flag...]  vars upload csv_filepath
 | Локальные флаги | Параметры | Команды | Описание |
 | --------------- | --------- | -------- |------------------------------------------------------------------------------------------------------------------------------- |
 | `-o` | string | schema | определяет формат вывода схемы в stdout; по умолчанию `json`; возможные значения `json`, `html` |
+| `-o` | string | config audit | определяет формат вывода аудита в stdout; возможные значения `json` |
 | `-full` | bool | get | осуществляет взаимодействие с объектами конфигурации модуля с учетом объектом общих конфигураций, которые имеют связь с модулем |
 | `-secret` | bool | vars set | устанавливает тип переменной в SECRET |
 | | | | |
@@ -387,6 +391,52 @@ ispctl merge example < example.json
 ### ispctl gitget
 ```bash
 ispctl gitget git@github.com:integration-system/ispctl.git main.go d4d7c679aad47ae204c2b3a4587b032a723fe315
+```
+
+### ispctl config audit
+
+`ispctl [flag...] config audit [local_flag]`
+
+Проверяет активные конфигурации всех модулей: находит UI-экспонируемые поля (тег `x-ui-exposed` в схеме модуля), в которых активная конфигурация ссылается на SECRET-переменные. Такие значения уже рендерились в браузеры модулей, поэтому найденные переменные нужно ротировать.
+
+`[local_flag]` - локальный флаг `-o` определяет формат вывода. Доступные значения: `json`.
+По умолчанию вывод осуществляется в виде таблицы.
+
+Если нарушения найдены, код выхода `1`, иначе `0`.
+
+Запрос
+```bash
+ispctl config audit
+```
+Ответ
+```bash
+  MODULE      |               PATH               |      VARIABLES
+ isp-admin-service | $.oauth.clients[].clientSecret | oauth_secret
+ isp-admin-service | $.secrets                    | legacy_token
+found 2 violation(s); affected values were already rendered into module browsers, rotate the variables
+```
+Запрос
+```bash
+ispctl config audit -o json
+```
+Ответ
+```json
+[
+    {
+        "Module": "isp-admin-service",
+        "Path": "$.oauth.clients[].clientSecret",
+        "Variables": [
+            "oauth_secret"
+        ]
+    },
+    {
+        "Module": "isp-admin-service",
+        "Path": "$.secrets",
+        "Variables": [
+            "legacy_token"
+        ]
+    }
+]
 ```
 
 ### ispctl vars

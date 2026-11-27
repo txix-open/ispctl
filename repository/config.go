@@ -50,6 +50,17 @@ func (c Config) GetAvailableConfigs() ([]model.ModuleInfo, error) {
 	return response, nil
 }
 
+func (c Config) GetAuditModules() ([]model.AuditModule, error) {
+	response := make([]model.AuditModule, 0)
+	err := c.cli.Invoke(getAvailableConfigs).
+		JsonResponseBody(&response).
+		Do(c.baseCtx)
+	if err != nil {
+		return nil, errors.WithMessagef(err, "call %s", getAvailableConfigs)
+	}
+	return response, nil
+}
+
 func (c Config) GetConfigByModuleName(name string) (*model.Config, error) {
 	request := &model.GetModuleByUuidAndNameRequest{ModuleName: name}
 	response := new(model.Config)
@@ -57,14 +68,15 @@ func (c Config) GetConfigByModuleName(name string) (*model.Config, error) {
 		JsonRequestBody(request).
 		JsonResponseBody(&response).
 		Do(c.baseCtx)
-	switch {
-	case status.Code(err) == codes.NotFound:
-		return nil, model.ErrModuleNotFound
-	case err != nil:
-		return nil, errors.WithMessagef(err, "call %s", getConfigByModuleName)
-	default:
+	if err == nil {
 		return response, nil
 	}
+	if apiError := apierrors.FromError(err); apiError != nil {
+		if apiError.ErrorCode == model.ErrCodeModuleNotFound || apiError.ErrorCode == model.ErrCodeConfigNotFound {
+			return nil, model.ErrModuleNotFound
+		}
+	}
+	return nil, errors.WithMessagef(err, "call %s", getConfigByModuleName)
 }
 
 func (c Config) CreateUpdateConfig(request model.Config) (*model.Config, error) {
