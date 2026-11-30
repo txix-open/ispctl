@@ -119,7 +119,7 @@ func TestAuditModuleIntersection(t *testing.T) {
 	// not.
 	want := []model.AuditViolation{{
 		Module:    "m1",
-		Path:      "$.ui",
+		Path:      "ui",
 		Variables: []string{"s1"},
 		Reason:    "secret variable in ui-exposed field",
 	}}
@@ -151,7 +151,7 @@ func TestAuditModuleArrayPath(t *testing.T) {
 	}
 
 	violations := auditFixture(t, schema, configData)
-	want := []model.AuditViolation{{Module: "m1", Path: "$.clients[]", Variables: []string{"s1"}, Reason: "secret variable in ui-exposed field"}}
+	want := []model.AuditViolation{{Module: "m1", Path: "clients.0", Variables: []string{"s1"}, Reason: "secret variable in ui-exposed field"}}
 	requireAuditViolations(t, violations, want)
 }
 
@@ -171,7 +171,7 @@ func TestAuditModuleCompositeReported(t *testing.T) {
 	}
 
 	violations := auditFixture(t, schema, configData)
-	want := []model.AuditViolation{{Module: "m1", Path: "$.secrets", Variables: []string{"s1"}, Reason: "secret variable in ui-exposed field"}}
+	want := []model.AuditViolation{{Module: "m1", Path: "secrets", Variables: []string{"s1"}, Reason: "secret variable in ui-exposed field"}}
 	requireAuditViolations(t, violations, want)
 }
 
@@ -204,7 +204,7 @@ func TestAuditModuleSensitiveLiteral(t *testing.T) {
 	violations := auditFixture(t, sensitiveTestSchema(t), map[string]any{"token": "legacy-pass-123"})
 	want := []model.AuditViolation{{
 		Module:    "m1",
-		Path:      "$.token",
+		Path:      "token",
 		Variables: []string{},
 		Reason:    "plain value in sensitive field",
 	}}
@@ -217,7 +217,7 @@ func TestAuditModuleSensitiveNonSecretRef(t *testing.T) {
 	violations := auditFixture(t, sensitiveTestSchema(t), map[string]any{"token": "_Var(t1)"})
 	want := []model.AuditViolation{{
 		Module:    "m1",
-		Path:      "$.token",
+		Path:      "token",
 		Variables: []string{"t1"},
 		Reason:    "references non-SECRET variable t1",
 	}}
@@ -254,8 +254,8 @@ func TestAuditModuleBothClasses(t *testing.T) {
 
 	violations := auditFixture(t, schema, configData)
 	want := []model.AuditViolation{
-		{Module: "m1", Path: "$.secrets", Variables: []string{"s1"}, Reason: "secret variable in ui-exposed field"},
-		{Module: "m1", Path: "$.token", Variables: []string{}, Reason: "plain value in sensitive field"},
+		{Module: "m1", Path: "secrets", Variables: []string{"s1"}, Reason: "secret variable in ui-exposed field"},
+		{Module: "m1", Path: "token", Variables: []string{}, Reason: "plain value in sensitive field"},
 	}
 	requireAuditViolations(t, violations, want)
 }

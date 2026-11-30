@@ -61,8 +61,11 @@ func (c Config) Audit() ([]model.AuditViolation, error) {
 // config references SECRET variables, and sensitive paths whose config value
 // is not a single reference to a SECRET variable. The schema and the config
 // are read with the shared isp-kit readers, in the same currency as the
-// config-service secret policy. The reference report covers every string
-// leaf, including composite JSON strings (report-only in stage 1).
+// config-service secret policy. Unlike the write policy, the audit reports
+// composite JSON strings: refs inside a composite on a UI path were rendered
+// into module browsers, and a composite value in a sensitive field is
+// reported as a plain value (report-only in stage 1). Any array element with
+// a violating value reports the path.
 func auditModule(moduleName string, schemaData json.RawMessage, configData map[string]any, secrets map[string]struct{}) ([]model.AuditViolation, error) {
 	var uiPaths, sensitivePaths []string
 	if len(schemaData) > 0 {
@@ -76,28 +79,29 @@ func auditModule(moduleName string, schemaData json.RawMessage, configData map[s
 			return nil, err
 		}
 	}
-	uiSet := make(map[string]struct{}, len(uiPaths))
-	for _, path := range uiPaths {
-		uiSet[path] = struct{}{}
-	}
 
 	configBytes, err := json.Marshal(configData)
 	if err != nil {
 		return nil, errors.WithMessage(err, "marshal config data")
 	}
-	refs, err := rc.VariableRefReport(configBytes)
+	leaves, err := rc.PlaceHolderReader(configBytes)
 	if err != nil {
 		return nil, err
 	}
 
 	violations := make([]model.AuditViolation, 0)
-	for path, names := range refs {
-		if _, isUI := uiSet[path]; !isUI {
-			continue
-		}
-		secretNames := make([]string, 0, len(names))
-		for _, name := range names {
-			if _, isSecret := secrets[name]; isSecret {
+	for _, path := range uiPaths {
+		seen := make(map[string]struct{})
+		secretNames := make([]string, 0)
+		for _, leaf := range leaves[path] {
+			for _, name := range leaf.Refs {
+				if _, isSecret := secrets[name]; !isSecret {
+					continue
+				}
+				if _, dup := seen[name]; dup {
+					continue
+				}
+				seen[name] = struct{}{}
 				secretNames = append(secretNames, name)
 			}
 		}
@@ -113,21 +117,12 @@ func auditModule(moduleName string, schemaData json.RawMessage, configData map[s
 		})
 	}
 
-	if len(sensitivePaths) > 0 {
-		sensitiveSet := make(map[string]struct{}, len(sensitivePaths))
-		for _, path := range sensitivePaths {
-			sensitiveSet[path] = struct{}{}
-		}
-		values, err := leafValues(configBytes, sensitiveSet)
-		if err != nil {
-			return nil, err
-		}
-		for _, path := range sensitivePaths {
-			value, exists := values[path]
-			if !exists || value == "" {
-				continue // absent or empty field
+	for _, path := range sensitivePaths {
+		for _, leaf := range leaves[path] {
+			if leaf.Value == "" {
+				continue // absent or empty element
 			}
-			if name, isRef := rc.SingleVariableRef(value); isRef {
+			if name, isRef := rc.SingleVariableRef(leaf.Value); isRef {
 				if _, isSecret := secrets[name]; isSecret {
 					continue // a reference to a SECRET variable is compliant
 				}
@@ -137,31 +132,17 @@ func auditModule(moduleName string, schemaData json.RawMessage, configData map[s
 					Variables: []string{name},
 					Reason:    fmt.Sprintf("references non-SECRET variable %s", name),
 				})
-				continue
+				break
 			}
-			// A plain value, including composite JSON strings, is reported
-			// (report-only in stage 1, the write policy does not apply to
-			// composite strings).
+			// A plain value, including composite JSON strings, is reported.
 			violations = append(violations, model.AuditViolation{
 				Module:    moduleName,
 				Path:      path,
 				Variables: []string{},
 				Reason:    "plain value in sensitive field",
 			})
+			break
 		}
 	}
 	return violations, nil
-}
-
-// leafValues collects the raw values of the config's string leaves located at
-// the given canonical paths.
-func leafValues(data []byte, paths map[string]struct{}) (map[string]string, error) {
-	values := make(map[string]string, len(paths))
-	_, err := rc.TransformStringLeaves(data, func(path, value string) string {
-		if _, want := paths[path]; want {
-			values[path] = value
-		}
-		return value
-	})
-	return values, err
 }
