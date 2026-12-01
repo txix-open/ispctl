@@ -10,7 +10,7 @@ require (
 	github.com/tidwall/gjson v1.17.3
 	github.com/tidwall/sjson v1.2.5
 	github.com/txix-open/bellows v1.2.0
-	github.com/txix-open/isp-kit v1.31.5-0.20261130095544-f922a93279f5
+	github.com/txix-open/isp-kit v1.77.1
 	github.com/urfave/cli/v2 v2.27.5
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261118221215-c8830f628b3f
 	google.golang.org/grpc v1.85.0
