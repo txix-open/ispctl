@@ -24,7 +24,7 @@ const (
 var outPrintAuditUsage = fmt.Sprintf("out print for audit; %s", OutPrintJsonValue)
 
 type AuditService interface {
-	Audit() ([]model.AuditViolation, error)
+	Audit(moduleName string) ([]model.AuditViolation, error)
 }
 
 type Audit struct {
@@ -45,6 +45,7 @@ func (c Audit) Command() *cli.Command {
 				Usage: "report secret policy violations in active configs: SECRET references in ui-exposed fields and plain or non-SECRET values in sensitive fields",
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: OutPrintFlagName, Usage: outPrintAuditUsage},
+					&cli.StringFlag{Name: ModuleFlagName, Usage: moduleFlagUsage},
 				},
 				Action: c.audit,
 			},
@@ -53,7 +54,7 @@ func (c Audit) Command() *cli.Command {
 }
 
 func (c Audit) audit(ctx *cli.Context) error {
-	violations, err := c.service.Audit()
+	violations, err := c.service.Audit(ctx.String(ModuleFlagName))
 	if err != nil {
 		return err
 	}

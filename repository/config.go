@@ -18,6 +18,7 @@ import (
 const (
 	getAvailableConfigs   = "config/module/get_modules_info"
 	getConfigByModuleName = "config/config/get_active_config_by_module_name"
+	auditConfigs          = "config/config/audit"
 	createUpdateConfig    = "config/config/create_update_config"
 	getSchemaByModuleId   = "config/schema/get_by_module_id"
 
@@ -50,13 +51,17 @@ func (c Config) GetAvailableConfigs() ([]model.ModuleInfo, error) {
 	return response, nil
 }
 
-func (c Config) GetAuditModules() ([]model.AuditModule, error) {
-	response := make([]model.AuditModule, 0)
-	err := c.cli.Invoke(getAvailableConfigs).
+// GetAuditReport requests the secret policy report of the active configs from
+// the config-service. An empty moduleName reports every module.
+func (c Config) GetAuditReport(moduleName string) ([]model.AuditViolation, error) {
+	request := model.AuditRequest{ModuleName: moduleName}
+	response := make([]model.AuditViolation, 0)
+	err := c.cli.Invoke(auditConfigs).
+		JsonRequestBody(request).
 		JsonResponseBody(&response).
 		Do(c.baseCtx)
 	if err != nil {
-		return nil, errors.WithMessagef(err, "call %s", getAvailableConfigs)
+		return nil, errors.WithMessagef(err, "call %s", auditConfigs)
 	}
 	return response, nil
 }

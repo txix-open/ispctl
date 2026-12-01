@@ -13,7 +13,7 @@ type AutoComplete interface {
 }
 
 type ConfigService interface {
-	Audit() ([]model.AuditViolation, error)
+	Audit(moduleName string) ([]model.AuditViolation, error)
 	CreateUpdateConfig(stringToChange string, configuration *model.Config) (map[string]any, error)
 	CreateUpdateConfigV2(configuration *model.Config) (map[string]any, error)
 	DeleteVariable(variableName string) error

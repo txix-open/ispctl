@@ -13,6 +13,9 @@ const (
 	OutPrintJsonValue = "json"
 	OutPrintHtmlValue = "html"
 
+	ModuleFlagName  = "module"
+	moduleFlagUsage = "report violations of a single module; empty — every module"
+
 	SecretFlagName          = "secret"
 	secretVariableFlagUsage = "set variable as secret"
 )

@@ -14,7 +14,7 @@ import (
 // repository.Config, which satisfies it.
 type configRepo interface {
 	GetAvailableConfigs() ([]model.ModuleInfo, error)
-	GetAuditModules() ([]model.AuditModule, error)
+	GetAuditReport(moduleName string) ([]model.AuditViolation, error)
 	GetConfigByModuleName(name string) (*model.Config, error)
 	CreateUpdateConfig(request model.Config) (*model.Config, error)
 	GetSchemaByModuleId(moduleId string) (*model.ConfigSchema, error)

@@ -1,13 +1,9 @@
 package model
 
-import "encoding/json"
-
-// AuditModule is a module with its raw config schema; the raw form keeps the
-// x-ui-exposed keyword that a typed unmarshal may drop.
-type AuditModule struct {
-	Id           string
-	Name         string
-	ConfigSchema json.RawMessage
+// AuditRequest is the filter of the secret policy audit report. An empty
+// ModuleName reports every module.
+type AuditRequest struct {
+	ModuleName string
 }
 
 // AuditViolation names a config field that violates the secret policy in the
