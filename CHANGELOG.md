@@ -1,3 +1,5 @@
+### v3.4.0
+* Добавлена команда `config audit` — отчёт по legacy через API `config/config/audit` модуля `isp-config-service`
 ### v3.3.1
 * увеличены таймауты обращения к `isp-config-service`
 ### v3.3.0
