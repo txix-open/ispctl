@@ -9,9 +9,6 @@ import (
 	"github.com/txix-open/isp-kit/rc/schema"
 )
 
-// configRepo is the config-service API surface consumed by Config. It is an
-// interface so tests can substitute a fake; production passes the concrete
-// repository.Config, which satisfies it.
 type configRepo interface {
 	GetAvailableConfigs() ([]model.ModuleInfo, error)
 	GetAuditReport(moduleName string) ([]model.AuditViolation, error)

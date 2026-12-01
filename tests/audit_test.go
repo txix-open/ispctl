@@ -8,9 +8,6 @@ import (
 	"ispctl/service"
 )
 
-// fakeConfigRepo implements the service.configRepo contract; only
-// GetAuditReport is backed by real values — Audit delegates the report to
-// the config-service endpoint.
 type fakeConfigRepo struct {
 	violations    []model.AuditViolation
 	err           error

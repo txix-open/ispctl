@@ -51,8 +51,6 @@ func (c Config) GetAvailableConfigs() ([]model.ModuleInfo, error) {
 	return response, nil
 }
 
-// GetAuditReport requests the secret policy report of the active configs from
-// the config-service. An empty moduleName reports every module.
 func (c Config) GetAuditReport(moduleName string) ([]model.AuditViolation, error) {
 	request := model.AuditRequest{ModuleName: moduleName}
 	response := make([]model.AuditViolation, 0)
