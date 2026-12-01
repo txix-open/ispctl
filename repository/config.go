@@ -18,6 +18,7 @@ import (
 const (
 	getAvailableConfigs   = "config/module/get_modules_info"
 	getConfigByModuleName = "config/config/get_active_config_by_module_name"
+	auditConfigs          = "config/config/audit"
 	createUpdateConfig    = "config/config/create_update_config"
 	getSchemaByModuleId   = "config/schema/get_by_module_id"
 
@@ -50,6 +51,19 @@ func (c Config) GetAvailableConfigs() ([]model.ModuleInfo, error) {
 	return response, nil
 }
 
+func (c Config) GetAuditReport(moduleName string) ([]model.AuditViolation, error) {
+	request := model.AuditRequest{ModuleName: moduleName}
+	response := make([]model.AuditViolation, 0)
+	err := c.cli.Invoke(auditConfigs).
+		JsonRequestBody(request).
+		JsonResponseBody(&response).
+		Do(c.baseCtx)
+	if err != nil {
+		return nil, errors.WithMessagef(err, "call %s", auditConfigs)
+	}
+	return response, nil
+}
+
 func (c Config) GetConfigByModuleName(name string) (*model.Config, error) {
 	request := &model.GetModuleByUuidAndNameRequest{ModuleName: name}
 	response := new(model.Config)
@@ -57,14 +71,15 @@ func (c Config) GetConfigByModuleName(name string) (*model.Config, error) {
 		JsonRequestBody(request).
 		JsonResponseBody(&response).
 		Do(c.baseCtx)
-	switch {
-	case status.Code(err) == codes.NotFound:
-		return nil, model.ErrModuleNotFound
-	case err != nil:
-		return nil, errors.WithMessagef(err, "call %s", getConfigByModuleName)
-	default:
+	if err == nil {
 		return response, nil
 	}
+	if apiError := apierrors.FromError(err); apiError != nil {
+		if apiError.ErrorCode == model.ErrCodeModuleNotFound || apiError.ErrorCode == model.ErrCodeConfigNotFound {
+			return nil, model.ErrModuleNotFound
+		}
+	}
+	return nil, errors.WithMessagef(err, "call %s", getConfigByModuleName)
 }
 
 func (c Config) CreateUpdateConfig(request model.Config) (*model.Config, error) {
@@ -162,17 +177,17 @@ func (c Config) handleCreateUpdateConfigError(err error) error {
 	apiErr := apierrors.FromError(err)
 	if apiErr != nil {
 		for field, desc := range apiErr.Details {
-			stringBuilder.WriteString(fmt.Sprintf("%s | %s\n", field, desc))
+			fmt.Fprintf(&stringBuilder, "%s | %s\n", field, desc)
 		}
 	} else {
 		for _, detail := range errorStatus.Details() {
 			switch d := detail.(type) {
 			case *epb.BadRequest:
 				for _, violation := range d.FieldViolations {
-					stringBuilder.WriteString(fmt.Sprintf("%s | %s\n", violation.Field, violation.Description))
+					fmt.Fprintf(&stringBuilder, "%s | %s\n", violation.Field, violation.Description)
 				}
 			default:
-				stringBuilder.WriteString(fmt.Sprint(d))
+				fmt.Fprint(&stringBuilder, d)
 			}
 		}
 	}

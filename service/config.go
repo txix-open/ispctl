@@ -4,18 +4,29 @@ import (
 	"encoding/json"
 
 	"ispctl/model"
-	"ispctl/repository"
 
 	"github.com/pkg/errors"
 	"github.com/txix-open/isp-kit/rc/schema"
 )
 
-type Config struct {
-	enableUnsafe bool
-	configRepo   repository.Config
+type configRepo interface {
+	GetAvailableConfigs() ([]model.ModuleInfo, error)
+	GetAuditReport(moduleName string) ([]model.AuditViolation, error)
+	GetConfigByModuleName(name string) (*model.Config, error)
+	CreateUpdateConfig(request model.Config) (*model.Config, error)
+	GetSchemaByModuleId(moduleId string) (*model.ConfigSchema, error)
+	GetAllVariables() ([]model.Variable, error)
+	GetVariableByName(variableName string) (*model.Variable, error)
+	UpsertVariables(request []model.UpsertVariableRequest) error
+	DeleteVariable(variableName string) error
 }
 
-func NewConfig(enableUnsafe bool, configRepo repository.Config) Config {
+type Config struct {
+	enableUnsafe bool
+	configRepo   configRepo
+}
+
+func NewConfig(enableUnsafe bool, configRepo configRepo) Config {
 	return Config{
 		enableUnsafe: enableUnsafe,
 		configRepo:   configRepo,
