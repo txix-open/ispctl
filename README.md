@@ -57,7 +57,7 @@ ispctl [flag...]  vars upload csv_filepath
 | `merge`       | поблочно производит слияние конфигурации модуля с json конфигом через stdin |
 | `gitget`      | скачивает из репозитория указанный файлы с указанного комита                |
 | `schema`      | возвращает схему конфигурации указанного модуля                             |
-| `config audit` | находит в активных конфигурациях SECRET-переменные, referenced в UI-экспонируемых полях (теги `x-ui-exposed` в схеме); код выхода `1`, если нарушения найдены |
+| `config audit` | отчёт по legacy через API `config/config/audit` модуля `isp-config-service`: SECRET-ссылки в UI-экспонируемых полях и не-SECRET значения в sensitive-полях активных конфигураций; код выхода `1`, если нарушения найдены |
 | `vars get`    | выводит информацию о переменной в json формате                              |
 | `vars list`   | выводит список переменных в виде ASCII-таблицы                              |
 | `vars set`    | изменяет значение переменной                                                |
@@ -85,6 +85,7 @@ ispctl [flag...]  vars upload csv_filepath
 | --------------- | --------- | -------- |------------------------------------------------------------------------------------------------------------------------------- |
 | `-o` | string | schema | определяет формат вывода схемы в stdout; по умолчанию `json`; возможные значения `json`, `html` |
 | `-o` | string | config audit | определяет формат вывода аудита в stdout; возможные значения `json` |
+| `--module` | string | config audit | ограничивает отчёт одним модулем; по умолчанию — все модули |
 | `-full` | bool | get | осуществляет взаимодействие с объектами конфигурации модуля с учетом объектом общих конфигураций, которые имеют связь с модулем |
 | `-secret` | bool | vars set | устанавливает тип переменной в SECRET |
 | | | | |
@@ -397,10 +398,11 @@ ispctl gitget git@github.com:integration-system/ispctl.git main.go d4d7c679aad47
 
 `ispctl [flag...] config audit [local_flag]`
 
-Проверяет активные конфигурации всех модулей: находит UI-экспонируемые поля (тег `x-ui-exposed` в схеме модуля), в которых активная конфигурация ссылается на SECRET-переменные. Такие значения уже рендерились в браузеры модулей, поэтому найденные переменные нужно ротировать.
+Отчёт по legacy-конфигурациям: запрос к API `config/config/audit` модуля `isp-config-service`. По активным конфигурациям находит SECRET-ссылки в UI-экспонируемых полях (тег `x-ui-exposed` в схеме модуля) и не-SECRET значения (plain или ссылка на переменную другого типа) в sensitive-полях (тег `x-sensitive`). Такие значения уже могли быть переданы в браузеры модулей, поэтому найденные переменные нужно ротировать.
 
 `[local_flag]` - локальный флаг `-o` определяет формат вывода. Доступные значения: `json`.
 По умолчанию вывод осуществляется в виде таблицы.
+Флаг `--module <module_name>` ограничивает отчёт одним модулем; по умолчанию — все модули.
 
 Если нарушения найдены, код выхода `1`, иначе `0`.
 
@@ -410,10 +412,10 @@ ispctl config audit
 ```
 Ответ
 ```bash
-  MODULE      |               PATH               |      VARIABLES
- isp-admin-service | $.oauth.clients[].clientSecret | oauth_secret
- isp-admin-service | $.secrets                    | legacy_token
-found 2 violation(s); affected values were already rendered into module browsers, rotate the variables
+  MODULE           |                     PATH                     |  VARIABLES  |                         REASON
+ isp-admin-service | oauth.clients.0.clientSecret                 | oauth_secret | secret variable in ui-exposed field
+ isp-admin-service | secrets.legacyToken                          | legacy_token | plain value in sensitive field
+found 2 violation(s); rotate the affected SECRET variables and move sensitive values to SECRET variable references
 ```
 Запрос
 ```bash
@@ -423,18 +425,20 @@ ispctl config audit -o json
 ```json
 [
     {
-        "Module": "isp-admin-service",
-        "Path": "$.oauth.clients[].clientSecret",
-        "Variables": [
+        "module": "isp-admin-service",
+        "path": "oauth.clients.0.clientSecret",
+        "variables": [
             "oauth_secret"
-        ]
+        ],
+        "reason": "secret variable in ui-exposed field"
     },
     {
-        "Module": "isp-admin-service",
-        "Path": "$.secrets",
-        "Variables": [
+        "module": "isp-admin-service",
+        "path": "secrets.legacyToken",
+        "variables": [
             "legacy_token"
-        ]
+        ],
+        "reason": "plain value in sensitive field"
     }
 ]
 ```
